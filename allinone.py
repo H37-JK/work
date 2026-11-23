@@ -15,51 +15,51 @@ import anthropic
 import gen_posts as gp
 import naver_autopost as ap
 
-# 주제별 제목 문구 (제목 = "[지역] [동] " + 문구). 글마다 아래에서 골라 써서 제목이 매번 달라져요.
+# 주제별 (핵심 키워드, 제목 패턴들). {loc} = "[지역] [동]".
+# 제목은 글마다 랜덤으로 골라서 매번 달라져요. 본문에는 핵심 키워드만 1~2번 들어가요.
 # 사진 폴더를 고르는 단어(변기/세면대/싱크대/수전)는 꼭 넣고, 다른 주제 단어는 섞지 마세요.
+# 제목 형식은 모두 "[지역] [동] [주제] [막힘/뚫음/교체/수리 2개] 업체 (추천/비용)" 로 통일했어요.
 TOPICS = {
-    "변기": [
-        "변기막힘 뚫음 업체 추천 및 뚫는 비용 안내",
-        "변기 뚫는 비용 및 고장 수리 업체 추천",
-        "변기막힘 고장 출장 수리 업체 비용 총정리",
-        "변기 막힘 뚫는업체 추천 및 원인별 해결 방법",
-        "변기뚫음 전문업체 비용 및 막힘 재발 방지",
-        "변기 물 안내려갈때 뚫음 업체 비용 및 해결",
-        "변기 고장 및 막힘 뚫음 업체 비용 알아보기",
-        "변기뚫는비용 및 막힘해결 업체 추천",
-    ],
-    "세면대": [
-        "세면대막힘 업체 추천 및 뚫는 비용 안내",
-        "세면대 물 안내려갈때 막힘 뚫음 업체 비용",
-        "세면대 배수구 막힘 고장 수리 업체 추천",
-        "세면대막힘 뚫는비용 및 배수 고장 해결 업체",
-        "세면대 배수관 막힘 원인과 뚫음 업체 비용",
-        "세면대 팝업 배수구 고장 및 막힘 수리 업체",
-        "세면대막힘 비용 및 막힘해결 업체 추천",
-    ],
-    "싱크대": [
-        "싱크대막힘 뚫음 업체 추천 및 비용 안내",
-        "싱크대 배수구 막힘 고장 수리 업체 비용",
-        "주방 싱크대 물 안내려갈때 뚫는 업체 추천",
-        "싱크대막힘 뚫는비용 및 기름때 막힘 해결 업체",
-        "싱크대 하수구 역류 막힘 뚫음 전문업체",
-        "싱크대 배관 막힘 원인과 뚫는 비용 업체 추천",
-        "싱크대막힘 비용 및 막힘해결 업체 추천",
-    ],
-    "수전": [
-        "수전교체 업체 추천 및 교체 비용 안내",
-        "수전 고장 누수 수리 및 교체 업체 비용",
-        "수도꼭지 수전 고장 교체 업체 추천 및 비용",
-        "수전 물샘 누수 교체 수리 업체 비용 총정리",
-        "주방 수전교체 비용 및 누수해결 업체 추천",
-        "수전교체비용 및 수도꼭지 고장 해결 업체",
-        "수전교체비용 및 누수해결 업체 추천",
-    ],
+    "변기": ("변기막힘", [
+        "{loc} 변기막힘 뚫음 업체 추천",
+        "{loc} 변기막힘 뚫음 업체 비용 안내",
+        "{loc} 변기 막힘 수리 업체 추천",
+        "{loc} 변기 뚫음 및 막힘 수리 업체",
+        "{loc} 변기막힘 뚫음 수리 업체 비용",
+        "{loc} 변기 막힘 뚫음 전문 업체",
+        "{loc} 변기 수리 및 교체 업체 추천",
+    ]),
+    "세면대": ("세면대막힘", [
+        "{loc} 세면대막힘 뚫음 업체 추천",
+        "{loc} 세면대막힘 뚫음 업체 비용 안내",
+        "{loc} 세면대 막힘 수리 업체 추천",
+        "{loc} 세면대 뚫음 및 막힘 수리 업체",
+        "{loc} 세면대막힘 뚫음 수리 업체 비용",
+        "{loc} 세면대 막힘 뚫음 전문 업체",
+        "{loc} 세면대 배수구 수리 및 교체 업체",
+    ]),
+    "싱크대": ("싱크대막힘", [
+        "{loc} 싱크대막힘 뚫음 업체 추천",
+        "{loc} 싱크대막힘 뚫음 업체 비용 안내",
+        "{loc} 싱크대 막힘 수리 업체 추천",
+        "{loc} 싱크대 뚫음 및 막힘 수리 업체",
+        "{loc} 싱크대막힘 뚫음 수리 업체 비용",
+        "{loc} 싱크대 막힘 뚫음 전문 업체",
+        "{loc} 싱크대 배수구 수리 및 교체 업체",
+    ]),
+    "수전": ("수전교체", [
+        "{loc} 수전교체 수리 업체 추천",
+        "{loc} 수전교체 수리 업체 비용 안내",
+        "{loc} 수전 고장 수리 및 교체 업체",
+        "{loc} 수전 누수 수리 교체 업체 추천",
+        "{loc} 수전교체 및 수리 전문 업체",
+        "{loc} 수도꼭지 수전 교체 수리 업체",
+        "{loc} 주방 수전 교체 및 수리 업체 비용",
+    ]),
 }
 
 # 7번 글 길이 (5/6번보다 약 20% 길게)
-LENGTH_OLD = "전체 문단 수 12~15개, 글자 수 공백 포함 650~900자. 길게 쓰지 마."
-LENGTH_NEW = "전체 문단 수 14~18개, 글자 수 공백 포함 800~1100자."
+LENGTH_7 = (800, 1150)
 
 BASE = Path(__file__).resolve().parent
 
@@ -79,12 +79,8 @@ def main():
     dong_in = gp.ask("동 이름 직접 입력 (쉼표로 구분, Enter = 자동으로 찾기): ")
 
     # 업체명 반영
-    gp.SYSTEM = gp.SYSTEM.replace(f"'{gp.BUSINESS}'", f"'{biz}'")
     gp.BUSINESS = biz
-    if LENGTH_OLD in gp.SYSTEM:
-        gp.SYSTEM = gp.SYSTEM.replace(LENGTH_OLD, LENGTH_NEW)
-    else:
-        print("※ 글 길이 설정을 못 바꿨어요 (gen_posts.py 문구가 달라요). 기존 길이로 써요.")
+    gp.LENGTH = LENGTH_7
     if biz not in gp.NAMES.values():
         gp.NAMES[biz] = biz
 
@@ -105,25 +101,27 @@ def main():
     random.shuffle(dongs)
     plan = []
     sets = 0
-    pools = {k: random.sample(v, len(v)) for k, v in TOPICS.items()}
+    pools = {k: random.sample(v[1], len(v[1])) for k, v in TOPICS.items()}
+    used = {k: 0 for k in TOPICS}
     for d in dongs:
         if sets >= count:
             break
-        prefix = f"{region} {d} "
+        loc = f"{region} {d}"
         items = []
         for word, pool in pools.items():
             # 이 동에서 이 주제로 이미 발행한 글이 있으면 건너뛰어요 (제목 문구가 달라도)
-            if any(t.startswith(prefix) and word in t for t in done):
+            if any(loc in t and word in t for t in done):
                 continue
-            phrase = pool[len(plan + items) % len(pool)]
-            items.append((d, prefix + phrase))
+            title = pool[used[word] % len(pool)].format(loc=loc)
+            used[word] += 1
+            items.append((d, title, f"{loc} {TOPICS[word][0]}"))
         if not items:
             continue
         plan += items
         sets += 1
     if sets < count:
         print(f"※ 새로 쓸 수 있는 동이 {sets}개뿐이라 {sets}세트만 만들어요.")
-    print(f"이번 동: {', '.join(dict.fromkeys(d for d, _ in plan))}")
+    print(f"이번 동: {', '.join(dict.fromkeys(it[0] for it in plan))}")
 
     stamp = datetime.datetime.now().strftime("%m%d_%H%M")
     out_dir = BASE / f"{region} 글 {stamp} ({biz})"
@@ -142,6 +140,8 @@ def main():
     ap.EXTRA_TAGS = [biz]
     ap.TOP_IMAGES = ["2.png"]   # 1.png 다음에 2.png
     ap.END_IMAGES = ["2.png"]   # 글 맨 마지막에 2.png 한 번 더
+    # 중간에 멈추면 4_실행.bat 으로 이어서 올릴 수 있게 글 폴더를 바꿔 둬요
+    gp.set_autopost_dir(str(out_dir))
     ap.cmd_run()
 
 

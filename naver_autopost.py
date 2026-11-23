@@ -20,10 +20,10 @@ from pathlib import Path
 # =====================================================================
 
 # 내 블로그 아이디 (blog.naver.com/여기부분)
-BLOG_ID = "these9903"
+BLOG_ID = "hjk59786"
 
 # 글(.txt) 폴더. 파일명 = 제목(키워드)
-POSTS_DIR = r"C:\Users\these\Desktop\네이버자동발행\운정 싱크대 글"
+POSTS_DIR = r"C:\Users\user\IdeaProjects\work\김포시 글 1123_1120 (걍뚫어) GPT"
 
 # 사진 폴더. 글마다 이 폴더(하위 폴더 포함)에서 IMAGES_PER_POST장을 랜덤으로 골라요.
 # 사진은 옮기지 않고 다른 글에서도 다시 쓸 수 있어요 (한 글 안에서는 중복 없음).
@@ -51,18 +51,24 @@ END_IMAGES = []
 
 # 사진에 링크 걸기 (파일명: 주소). 사진을 누르면 전화가 걸리게 tel: 을 붙여요
 IMAGE_LINKS = {
-    "2.png": "tel:01086816763",
+    "2.png": "tel:050713266763",
 }
 
 # "임시저장" 또는 "발행"  (처음엔 꼭 임시저장으로 확인하세요)
 MODE = "발행"
 
-# 하루 최대 개수 / 한 번 실행에 최대 개수 (0 = 제한 없음, 폴더의 글 전부 작성)
-MAX_PER_DAY = 0
+# 한 번 실행에 최대 개수 (0 = 제한 없음, 폴더의 글 전부 작성)
 MAX_PER_RUN = 0
 
-# 글과 글 사이 대기 시간 (분, 랜덤). (0, 0) = 대기 없이 바로 다음 글
-WAIT_MINUTES = (0, 0)
+
+# 발행 순서를 섞어요 (같은 동/같은 주제 글이 연달아 올라가지 않게). False = 파일 이름 순
+SHUFFLE_ORDER = True
+
+# 사진은 덜 쓴 사진부터 골라요 (여러 글에 같은 사진이 반복되면 유사문서로 보일 수 있어요)
+PREFER_UNUSED_IMAGES = True
+
+# 태그 최대 개수 (키워드 태그가 너무 많으면 키워드 남용으로 보여요)
+MAX_TAGS = 6
 
 # 사진 위치: "분산" = 문단 사이사이에 고르게,  "맨끝" = 본문 끝에 모아서
 IMAGE_POSITION = "분산"
@@ -98,6 +104,7 @@ KEY_LINE_END = "Meta+ArrowRight" if IS_MAC else "End"
 KEY_SELECT_TO_LINE_START = "Shift+Meta+ArrowLeft" if IS_MAC else "Shift+Home"
 PROFILE_DIR = BASE / "chrome_profile"      # 로그인 정보가 저장되는 크롬 프로필
 LOG_FILE = BASE / "완료목록.txt"            # 처리한 글 기록 (다시 안 올림)
+IMG_LOG = BASE / "사진사용기록.txt"          # 사진별 사용 횟수 (덜 쓴 사진부터 고르려고)
 ERR_DIR = BASE / "오류스크린샷"
 CHECK_DIR = BASE / "확인스크린샷"            # 글마다 저장 직전 화면
 IMG_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"}
@@ -189,11 +196,6 @@ def done_titles():
     return {r[2] for r in done_records()}
 
 
-def today_count():
-    today = datetime.date.today().isoformat()
-    return sum(1 for r in done_records() if r[0].startswith(today))
-
-
 def write_done(title, mode):
     with LOG_FILE.open("a", encoding="utf-8") as f:
         f.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M}\t{mode}\t{title}\n")
@@ -202,7 +204,48 @@ def write_done(title, mode):
 def pending_posts():
     done = done_titles()
     files = sorted(Path(POSTS_DIR).glob("*.txt"), key=lambda p: p.name)
-    return [p for p in files if p.stem not in done]
+    files = [p for p in files if p.stem not in done]
+    if SHUFFLE_ORDER:
+        # 날짜로 섞어서 같은 날 미리보기와 실행 순서가 같아요
+        rnd = random.Random(datetime.date.today().isoformat())
+        rnd.shuffle(files)
+        # 같은 동 글이 연달아 오지 않게 한 번 더 정리
+        out = []
+        while files:
+            pick = next((f for f in files if not out or f.stem.split()[:2] != out[-1].stem.split()[:2]), files[0])
+            files.remove(pick)
+            out.append(pick)
+        files = out
+    return files
+
+
+def image_counts():
+    counts = {}
+    if IMG_LOG.exists():
+        for line in IMG_LOG.read_text(encoding="utf-8").splitlines():
+            name, _, n = line.rpartition("\t")
+            if name and n.isdigit():
+                counts[name] = int(n)
+    return counts
+
+
+def record_images(images):
+    counts = image_counts()
+    for img in images:
+        k = str(img)
+        counts[k] = counts.get(k, 0) + 1
+    IMG_LOG.write_text("".join(f"{k}\t{v}\n" for k, v in counts.items()), encoding="utf-8")
+
+
+def pick_images(pool, n, counts):
+    """n장 고르기. PREFER_UNUSED_IMAGES 면 덜 쓴 사진부터 (같은 횟수끼리는 랜덤)"""
+    n = min(n, len(pool))
+    if not PREFER_UNUSED_IMAGES:
+        return random.sample(pool, n)
+    ranked = sorted(pool, key=lambda p: (counts.get(str(p), 0), random.random()))
+    chosen = ranked[:n]
+    random.shuffle(chosen)
+    return chosen
 
 
 def image_slots(n_blocks, n_images):
@@ -229,7 +272,7 @@ def make_tags(title):
         if t not in seen:
             seen.add(t)
             out.append(t)
-    return out[:10]
+    return out[:MAX_TAGS]
 
 
 # ---------------------------------------------------------------- 브라우저
@@ -352,11 +395,23 @@ def focus_end(page, frame):
 def insert_image(page, frame, img):
     imgs = frame.locator(".se-component.se-image")
     before = imgs.count()
-    with page.expect_file_chooser(timeout=15000) as fc:
-        if not try_click(frame, ["button.se-image-toolbar-button",
-                                 "button[data-name='image']",
-                                 "button[data-log='dot.img']"], timeout=5000):
-            raise RuntimeError("사진 버튼을 못 찾았어요")
+    # 가끔 사진 버튼을 눌러도 파일 창 대신 오른쪽 '라이브러리' 창이 열려서 멈춰요.
+    # 그럴 땐 옆 창을 닫고 커서를 끝으로 옮긴 뒤 최대 3번까지 다시 눌러요.
+    for attempt in range(3):
+        try:
+            with page.expect_file_chooser(timeout=20000) as fc:
+                if not try_click(frame, ["button.se-image-toolbar-button",
+                                         "button[data-name='image']",
+                                         "button[data-log='dot.img']"], timeout=5000):
+                    raise RuntimeError("사진 버튼을 못 찾았어요")
+            break
+        except Exception as e:
+            if attempt == 2:
+                raise
+            log(f"  사진 창이 안 열려서 다시 시도해요 ({attempt + 1}/3)")
+            close_side_panel(page, frame)
+            focus_end(page, frame)
+            time.sleep(1)
     fc.value.set_files(str(img))
     end = time.time() + 60
     while time.time() < end:
@@ -370,6 +425,18 @@ def insert_image(page, frame, img):
     if url:
         link_image(page, frame, imgs.nth(before), url)
     focus_end(page, frame)
+
+
+def close_side_panel(page, frame):
+    """오른쪽 라이브러리/글감 같은 옆 창이 열려 있으면 닫기"""
+    try:
+        page.keyboard.press("Escape")
+    except Exception:
+        pass
+    try_click(frame, ["button.se-sidebar-close-button",
+                      "button[class*='sidebar'][class*='close']",
+                      "div[class*='sidebar'] button[class*='close']",
+                      "div[class*='library'] button[class*='close']"], timeout=1000)
 
 
 LINK_BTN = ["button.se-link-toolbar-button", "button[data-name='link']",
@@ -569,19 +636,21 @@ def plan():
     posts = pending_posts()
     imgs = list_images()
     big = 10 ** 9
-    left_today = max(0, MAX_PER_DAY - today_count()) if MAX_PER_DAY else big
-    n = min(len(posts), MAX_PER_RUN or big, left_today)
+    n = min(len(posts), MAX_PER_RUN or big)
     jobs = []
+    counts = image_counts()
     for i in range(n):
         pool, _ = images_for(posts[i].stem, imgs)
-        jobs.append((posts[i], random.sample(pool, min(IMAGES_PER_POST, len(pool)))))
-    return posts, imgs, left_today, jobs
+        chosen = pick_images(pool, IMAGES_PER_POST, counts)
+        for c in chosen:   # 이번 실행 안에서도 다음 글은 다른 사진부터
+            counts[str(c)] = counts.get(str(c), 0) + 1
+        jobs.append((posts[i], chosen))
+    return posts, imgs, jobs
 
 
 def cmd_test():
-    posts, imgs, left_today, jobs = plan()
-    lt = "제한 없음" if not MAX_PER_DAY else f"{left_today}개"
-    print(f"남은 글 {len(posts)}개 / 사진 {len(imgs)}장 / 오늘 남은 한도 {lt} / 이번에 작성 {len(jobs)}개 / 모드 {MODE}")
+    posts, imgs, jobs = plan()
+    print(f"남은 글 {len(posts)}개 / 사진 {len(imgs)}장 / 이번에 작성 {len(jobs)}개 / 모드 {MODE}")
 
     for post, ims in jobs:
         blocks = parse_post(post)
@@ -594,14 +663,14 @@ def cmd_test():
               f"  위 {TOP_IMAGES or '-'}  맨끝 {END_IMAGES or '-'}")
         print(f"   사진 위치(문단 번호 뒤): {[s + 1 for s in image_slots(len(blocks), len(ims))]}")
     if not jobs:
-        print("\n지금 올릴 글이 없어요 (글/사진 부족, 또는 오늘 한도 도달).")
+        print("\n지금 올릴 글이 없어요 (글 또는 사진 부족).")
 
 
 def cmd_run():
     from playwright.sync_api import sync_playwright
     if BLOG_ID.startswith("여기에"):
         sys.exit("naver_autopost.py 맨 위 BLOG_ID 를 내 블로그 아이디로 바꿔주세요.")
-    posts, imgs, left_today, jobs = plan()
+    posts, imgs, jobs = plan()
     if not jobs:
         cmd_test()
         return
@@ -615,6 +684,7 @@ def cmd_run():
             try:
                 write_one(page, post, ims)
                 write_done(post.stem, MODE)
+                record_images(ims)
             except Exception as e:
                 shot = ERR_DIR / f"{datetime.datetime.now():%m%d_%H%M%S}.png"
                 try:
@@ -624,10 +694,6 @@ def cmd_run():
                 log(f"오류: {post.stem} -> {e}")
                 log(f"화면 저장: {shot}  (여기서 멈춰요. 블로그에서 상태 확인 후 다시 실행하세요)")
                 break
-            if i < len(jobs) - 1 and max(WAIT_MINUTES) > 0:
-                wait = random.uniform(*WAIT_MINUTES)
-                log(f"다음 글까지 {wait:.0f}분 대기... (창을 닫지 마세요)")
-                time.sleep(wait * 60)
         time.sleep(3)
         ctx.close()
     log("끝")
