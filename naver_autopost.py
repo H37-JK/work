@@ -20,10 +20,10 @@ from pathlib import Path
 # =====================================================================
 
 # 내 블로그 아이디 (blog.naver.com/여기부분)
-BLOG_ID = "hjk59786"
+BLOG_ID = "6107sin"
 
 # 글(.txt) 폴더. 파일명 = 제목(키워드)
-POSTS_DIR = r"C:\Users\user\IdeaProjects\work\김포시 글 1123_1120 (걍뚫어) GPT"
+POSTS_DIR = r"C:\Users\user\IdeaProjects\work\인천 부평 글 1210_1259 (욕실설빕) GPT"
 
 # 사진 폴더. 글마다 이 폴더(하위 폴더 포함)에서 IMAGES_PER_POST장을 랜덤으로 골라요.
 # 사진은 옮기지 않고 다른 글에서도 다시 쓸 수 있어요 (한 글 안에서는 중복 없음).
