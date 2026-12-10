@@ -305,22 +305,16 @@ def main():
             print(f"찾은 동 {len(dongs)}개: {', '.join(dongs)}")
 
         # 1세트 = 동 1개 x 4주제. 이 동에서 이 주제로 이미 발행한 글이 있으면 빼요.
+        # 1세트 = 동 1개 x 4주제. 아직 안 쓴 동부터 고르고, 모자라면 이미 쓴 동도 다시 써요
+        # (적게 쓴 동부터). 그래서 입력한 세트 수만큼 항상 만들어요.
         done = ap.done_titles()
         random.shuffle(dongs)
-        jobs, sets = [], 0
-        for d in dongs:
-            if sets >= count:
-                break
-            loc = f"{region} {d}"
-            items = [(d, loc, w) for w in TOPICS if not any(loc in t and w in t for t in done)]
-            if not items:
-                continue
-            jobs += items
-            sets += 1
-        if sets < count:
-            print(f"※ 새로 쓸 수 있는 동이 {sets}개뿐이라 {sets}세트만 만들어요.")
-        if not jobs:
-            sys.exit("새로 쓸 글이 없어요.")
+        used = {d: sum(1 for t in done if f"{region} {d}" in t) for d in dongs}
+        dongs.sort(key=lambda d: used[d])
+        picked = [dongs[i % len(dongs)] for i in range(count)]
+        jobs = [(d, f"{region} {d}", w) for d in picked for w in TOPICS]
+        if any(used[d] for d in picked):
+            print("(새로 쓸 동이 모자라서 이미 글을 쓴 동도 다시 써요. 제목과 내용은 새로 만들어요)")
         print(f"이번 동: {', '.join(dict.fromkeys(j[0] for j in jobs))}")
 
         print("\n제목 짓는 중...")
