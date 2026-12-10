@@ -2,3 +2,6 @@
 API키.txt
 GPT_API키.txt
 .env
+*.bak
+*.bak2
+*.bak3
